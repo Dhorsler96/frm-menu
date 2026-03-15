@@ -1,0 +1,1382 @@
+<!-- Staggered Menu for Webflow - Embed this code in a Webflow Code Block -->
+<!-- 
+  INSTRUCTIONS:
+  1. Add this code to a Webflow Embed element (or Custom Code in the page settings)
+  2. Make sure GSAP is loaded (add to Page Settings > Custom Code > Footer):
+     <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  3. Customize the menu items and settings in the initStaggeredMenu() call at the bottom
+-->
+
+<style>
+  /* Import Oswald font from Google Fonts */
+  @import url("https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap");
+
+  .staggered-menu-wrapper {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    z-index: 40;
+    pointer-events: none;
+  }
+
+  .staggered-menu-wrapper.fixed-wrapper {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh; /* Dynamic viewport height for Safari */
+    z-index: 40;
+    overflow: hidden;
+  }
+
+  .staggered-menu-header {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2em;
+    background: transparent;
+    pointer-events: none;
+    z-index: 20;
+  }
+
+  .sm-menu-btn-outer {
+    position: absolute;
+    right: 0;
+    top: 0;
+    width: min(60rem, 100%);
+    max-width: 60rem;
+    height: 100%;
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    background: transparent;
+    margin: 0;
+    padding: 0 2em 0 0;
+    box-sizing: border-box;
+  }
+
+  .sm-toggle-wrap {
+    margin: 0;
+    width: fit-content;
+  }
+
+  .staggered-menu-header .sm-toggle,
+  button.sm-toggle {
+    flex-shrink: 0;
+    margin: 0 !important;
+    margin-top: 0 !important;
+    margin-right: 0 !important;
+    margin-bottom: 0 !important;
+    margin-left: 0 !important;
+    padding: 0 !important;
+  }
+
+  .staggered-menu-header > * {
+    pointer-events: auto;
+  }
+
+  .sm-logo {
+    display: flex;
+    align-items: center;
+    user-select: none;
+  }
+
+  .sm-logo-img {
+    display: block;
+    height: 32px;
+    width: auto;
+    object-fit: contain;
+  }
+
+  .sm-toggle {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    color: var(--dark, #fff);
+    font-weight: 500;
+    line-height: 1;
+    overflow: visible;
+    font-family: "Oswald", sans-serif;
+    font-size: 1rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    transition: color 0.3s ease;
+  }
+
+  /* Dark mode styles - button turns black in dark mode */
+  body.dark-mode .sm-toggle,
+  body.dark .sm-toggle,
+  html.dark-mode .sm-toggle,
+  html.dark .sm-toggle,
+  body[data-theme="dark"] .sm-toggle,
+  html[data-theme="dark"] .sm-toggle,
+  body.w-theme-dark .sm-toggle,
+  html.w-theme-dark .sm-toggle {
+    color: var(--color-text, var(--light, #000));
+  }
+
+  .sm-toggle:focus-visible {
+    outline: 2px solid #ffffffaa;
+    outline-offset: 4px;
+    border-radius: 4px;
+  }
+
+  .sm-toggle-textWrap {
+    position: relative;
+    display: inline-block;
+    height: 1em;
+    overflow: hidden;
+    white-space: nowrap;
+    width: var(--sm-toggle-width, auto);
+    min-width: var(--sm-toggle-width, auto);
+  }
+
+  .sm-toggle-textInner {
+    display: flex;
+    flex-direction: column;
+    line-height: 1;
+  }
+
+  .sm-toggle-line {
+    display: block;
+    height: 1em;
+    line-height: 1;
+  }
+
+  .sm-icon {
+    position: relative;
+    width: 14px;
+    height: 14px;
+    flex: 0 0 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    will-change: transform;
+  }
+
+  .sm-panel-itemWrap {
+    position: relative;
+    overflow: hidden;
+    line-height: 1;
+  }
+
+  .sm-icon-line {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 100%;
+    height: 2px;
+    background: currentColor;
+    border-radius: 2px;
+    transform: translate(-50%, -50%);
+    will-change: transform;
+  }
+
+  .staggered-menu-panel {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh; /* Dynamic viewport height for Safari */
+    background: var(--color-background, #fffbef);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    display: flex;
+    flex-direction: column;
+    padding: 6em 2em 2em 2em;
+    overflow-y: auto;
+    z-index: 10;
+    pointer-events: auto;
+  }
+
+  [data-position="left"] .staggered-menu-panel {
+    left: 0;
+    right: auto;
+  }
+
+  .sm-prelayers {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh; /* Dynamic viewport height for Safari */
+    pointer-events: none;
+    z-index: 5;
+  }
+
+  [data-position="left"] .sm-prelayers {
+    left: 0;
+    right: auto;
+  }
+
+  .sm-prelayer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    height: 100%;
+    width: 100%;
+    transform: translateX(0);
+  }
+
+  .sm-panel-inner {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+    position: relative;
+  }
+
+  .sm-panel-logo {
+    position: absolute;
+    bottom: 2em;
+    right: 2em;
+    display: block;
+    width: auto;
+    height: 40px;
+    opacity: 0;
+    transform: translateY(20px);
+    transition:
+      opacity 0.5s ease,
+      transform 0.5s ease;
+  }
+
+  .staggered-menu-panel[aria-hidden="false"] .sm-panel-logo {
+    opacity: 1;
+    transform: translateY(0);
+  }
+
+  .sm-panel-logo-link {
+    display: block;
+    width: 100%;
+    height: 100%;
+    text-decoration: none;
+    color: var(--color-text, var(--dark, #000));
+  }
+
+  .sm-panel-logo-link svg {
+    width: auto;
+    height: 100%;
+    display: block;
+  }
+
+  .sm-socials {
+    position: absolute;
+    bottom: 2em;
+    left: 2em;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .sm-socials-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+
+  .sm-socials-list .sm-socials-link {
+    opacity: 1;
+  }
+
+  .sm-socials-list:hover .sm-socials-link {
+    opacity: 0.35;
+  }
+
+  .sm-socials-list:hover .sm-socials-link:hover {
+    opacity: 1;
+  }
+
+  .sm-socials-link:focus-visible {
+    outline: 2px solid
+      var(--sm-accent, var(--color-button-background, var(--brand-1, #ec1682)));
+    outline-offset: 3px;
+  }
+
+  .sm-socials-list:focus-within .sm-socials-link {
+    opacity: 0.35;
+  }
+
+  .sm-socials-list:focus-within .sm-socials-link:focus-visible {
+    opacity: 1;
+  }
+
+  .sm-socials-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    text-decoration: none;
+    position: relative;
+    transition:
+      opacity 0.3s ease,
+      transform 0.3s ease;
+    color: var(--color-text, var(--dark, #111));
+  }
+
+  .sm-socials-link:hover {
+    transform: scale(1.1);
+  }
+
+  .sm-socials-link svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .sm-socials-link svg path {
+    fill: currentColor;
+  }
+
+  .sm-panel-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+
+  .sm-panel-item {
+    position: relative;
+    color: var(--color-text, var(--dark, #000));
+    font-family: "Oswald", sans-serif;
+    font-weight: 600;
+    font-size: 5rem;
+    cursor: pointer;
+    line-height: 1;
+    letter-spacing: -4px;
+    text-transform: uppercase;
+    transition:
+      background 0.25s,
+      color 0.25s;
+    display: inline-block;
+    text-decoration: none;
+    padding-right: 1.4em;
+  }
+
+  .staggered-menu-panel .sm-socials-list .sm-socials-link {
+    opacity: 1;
+    transition: opacity 0.3s ease;
+  }
+
+  .staggered-menu-panel .sm-socials-list:hover .sm-socials-link:not(:hover) {
+    opacity: 0.35;
+  }
+
+  .staggered-menu-panel
+    .sm-socials-list:focus-within
+    .sm-socials-link:not(:focus-visible) {
+    opacity: 0.35;
+  }
+
+  .staggered-menu-panel .sm-socials-list .sm-socials-link:hover,
+  .staggered-menu-panel .sm-socials-list .sm-socials-link:focus-visible {
+    opacity: 1;
+  }
+
+  .sm-panel-itemLabel {
+    display: inline-block;
+    will-change: transform;
+    transform-origin: 50% 100%;
+  }
+
+  .sm-panel-item:hover {
+    color: var(
+      --sm-accent,
+      var(--color-button-background, var(--brand-1, #ec1682))
+    );
+  }
+
+  .sm-panel-list[data-numbering] {
+    counter-reset: smItem;
+  }
+
+  .sm-panel-list[data-numbering] .sm-panel-item::after {
+    counter-increment: smItem;
+    content: counter(smItem, decimal-leading-zero);
+    position: absolute;
+    top: 0;
+    padding-top: 8px;
+    right: 2.8em;
+    font-size: 18px;
+    font-weight: 400;
+    line-height: 1;
+    color: var(
+      --sm-accent,
+      var(--color-button-background, var(--brand-1, #ec1682))
+    );
+    letter-spacing: 0;
+    pointer-events: none;
+    user-select: none;
+    opacity: var(--sm-num-opacity, 0);
+  }
+
+  @media (max-width: 1024px) {
+    .staggered-menu-wrapper[data-open] .sm-logo-img {
+      filter: invert(100%);
+    }
+  }
+
+  @media (max-width: 768px) {
+    .sm-panel-item {
+      font-size: 3rem;
+      letter-spacing: -2px;
+    }
+
+    .sm-socials-link {
+      width: 24px;
+      height: 24px;
+    }
+
+    .sm-panel-logo {
+      height: 30px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .staggered-menu-wrapper[data-open] .sm-logo-img {
+      filter: invert(100%);
+    }
+
+    .sm-panel-item {
+      font-size: 3rem;
+      letter-spacing: -2px;
+    }
+
+    .sm-socials-link {
+      width: 24px;
+      height: 24px;
+    }
+
+    .sm-panel-logo {
+      height: 30px;
+    }
+  }
+
+  /* Disable body scrolling when menu is open */
+  body.menu-open {
+    overflow: hidden;
+    position: fixed;
+    width: 100%;
+    height: 100%;
+  }
+
+  html.menu-open {
+    overflow: hidden;
+    height: 100%;
+  }
+</style>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<div id="staggered-menu-container"></div>
+
+<script>
+  (function () {
+    function waitForGSAP(callback) {
+      if (typeof gsap !== "undefined") {
+        callback();
+      } else {
+        setTimeout(function () {
+          waitForGSAP(callback);
+        }, 100);
+      }
+    }
+
+    function StaggeredMenu(options) {
+      this.options = Object.assign(
+        {
+          position: "right",
+          colors: [
+            "#0a0a0a", // Off-black for first layer
+            "var(--color-button-background, var(--brand-1, #ec1682))", // Pink layer
+            "var(--color-button-background, var(--brand-1, #ec1682))", // Pink layer (ensures pink is visible)
+            "var(--color-background, #fffbef)",
+          ],
+          items: [],
+          socialItems: [
+            {
+              label: "LinkedIn",
+              icon: "linkedin",
+              link: "https://www.linkedin.com/company/formidable/?originalSubdomain=uk",
+            },
+            {
+              label: "Instagram",
+              icon: "instagram",
+              link: "https://www.instagram.com/formidable.agency/",
+            },
+            {
+              label: "TikTok",
+              icon: "tiktok",
+              link: "https://www.tiktok.com/@formidablemedia",
+            },
+          ],
+          displaySocials: true,
+          displayItemNumbering: true,
+          logoUrl: "",
+          menuButtonColor: "var(--dark, #fff)",
+          openMenuButtonColor: "var(--color-text, var(--light, #000))",
+          accentColor:
+            "var(--color-button-background, var(--brand-1, #ec1682))",
+          changeMenuColorOnOpen: true,
+          isFixed: false,
+          closeOnClickAway: true,
+          containerId: "staggered-menu-container",
+          onMenuOpen: null,
+          onMenuClose: null,
+        },
+        options,
+      );
+
+      this.open = false;
+      this.busy = false;
+      this.textLines = ["Menu", "Close"];
+      this.elements = {};
+      this.tweens = {
+        openTl: null,
+        closeTween: null,
+        spinTween: null,
+        textCycleAnim: null,
+        colorTween: null,
+        itemEntranceTween: null,
+      };
+
+      this.init();
+    }
+
+    StaggeredMenu.prototype.init = function () {
+      waitForGSAP(
+        function () {
+          this.render();
+          this.setupAnimations();
+          this.attachEvents();
+        }.bind(this),
+      );
+    };
+
+    StaggeredMenu.prototype.render = function () {
+      var container = document.getElementById(this.options.containerId);
+      if (!container) {
+        console.error("StaggeredMenu: Container not found");
+        return;
+      }
+
+      // Use Webflow design token variables for pre-layers, fallback to defaults
+      var raw =
+        this.options.colors && this.options.colors.length
+          ? this.options.colors.slice(0, 4)
+          : [
+              "#0a0a0a", // Off-black for first layer
+              "var(--color-button-background, var(--brand-1, #ec1682))", // Pink
+              "var(--color-button-background, var(--brand-1, #ec1682))", // Pink (ensures visible)
+              "var(--color-background, #fffbef)",
+            ];
+      var arr = [...raw];
+      // Don't remove middle if we have 4 colors to ensure pink is visible
+      if (arr.length >= 3 && arr.length < 4) {
+        var mid = Math.floor(arr.length / 2);
+        arr.splice(mid, 1);
+      }
+
+      var prelayersHTML = arr
+        .map(function (c, i) {
+          // CSS variables work in inline styles with var() syntax
+          var bgValue = c.indexOf("var(") !== -1 ? c : c;
+          return (
+            '<div class="sm-prelayer" style="background: ' +
+            bgValue +
+            '"></div>'
+          );
+        })
+        .join("");
+
+      var logoHTML = this.options.logoUrl
+        ? '<div class="sm-logo" aria-label="Logo"><img src="' +
+          this.options.logoUrl +
+          '" alt="Logo" class="sm-logo-img" draggable="false" width="110" height="24"></div>'
+        : "";
+
+      var inIframe = typeof window !== "undefined" && window.self !== window.top;
+      var linkTarget = inIframe ? ' target="_top"' : "";
+      var itemsHTML =
+        this.options.items && this.options.items.length
+          ? this.options.items
+              .map(function (it, idx) {
+                return (
+                  '<li class="sm-panel-itemWrap"><a class="sm-panel-item menu-nav-button" href="' +
+                  (it.link || "#") +
+                  '"' + linkTarget + ' aria-label="' +
+                  (it.ariaLabel || it.label) +
+                  '" data-index="' +
+                  (idx + 1) +
+                  '"><span class="sm-panel-itemLabel">' +
+                  it.label +
+                  "</span></a></li>"
+                );
+              })
+              .join("")
+          : '<li class="sm-panel-itemWrap" aria-hidden="true"><span class="sm-panel-item"><span class="sm-panel-itemLabel">No items</span></span></li>';
+
+      var socialIcons = {
+        linkedin:
+          '<svg width="28" height="27" viewBox="0 0 28 27" fill="none" xmlns="http://www.w3.org/2000/svg"><path fill-rule="evenodd" clip-rule="evenodd" d="M9.51891 8.58873H15.1995V11.4319H15.2821C16.0733 10.0463 18.0078 8.58873 20.8924 8.58873C26.8909 8.58873 28 12.2336 28 16.9751V27H22.0761L22.0753 18.0717C22.0753 16.0302 22.0322 13.4031 18.9948 13.4031C15.9108 13.4031 15.4375 15.6247 15.4375 17.9234V27H9.51891V8.58873ZM6.16183 3.00781C6.16183 4.66777 4.78141 6.01562 3.08135 6.01562C1.38042 6.01562 0 4.66777 0 3.00781C0 1.347 1.38042 0 3.08135 0C4.78141 0 6.16183 1.347 6.16183 3.00781ZM0 8.58873H6.16183V27H0V8.58873Z" fill="currentColor"/></svg>',
+        instagram:
+          '<svg width="33" height="33" viewBox="0 0 33 33" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M25.2649 6.07458C24.1604 6.07458 23.332 6.90294 23.332 8.00742C23.332 9.1119 24.1604 9.94026 25.2649 9.94026C26.3693 9.94026 27.1977 9.1119 27.1977 8.00742C27.1977 6.90294 26.3693 6.07458 25.2649 6.07458Z" fill="currentColor"/><path d="M16.5674 8.55969C12.0114 8.55969 8.42188 12.2873 8.42188 16.7052C8.42188 21.1231 12.1495 24.8507 16.5674 24.8507C20.9853 24.8507 24.7129 21.1231 24.7129 16.7052C24.7129 12.2873 21.1234 8.55969 16.5674 8.55969ZM16.5674 21.9515C13.6681 21.9515 11.3211 19.6045 11.3211 16.7052C11.3211 13.806 13.6681 11.4589 16.5674 11.4589C19.4667 11.4589 21.8137 13.806 21.8137 16.7052C21.8137 19.6045 19.4667 21.9515 16.5674 21.9515Z" fill="currentColor"/><path d="M23.194 0H10.0784C4.41791 0 0 4.41791 0 9.9403V23.056C0 28.5784 4.41791 32.9963 9.9403 32.9963H23.056C28.5784 32.9963 32.9963 28.5784 32.9963 23.056V9.9403C33.1343 4.41791 28.7164 0 23.194 0ZM29.959 23.194C29.959 26.9216 26.9217 30.097 23.056 30.097H9.9403C6.21269 30.097 3.03731 27.0597 3.03731 23.194V10.0784C3.03731 6.35075 6.07463 3.17537 9.9403 3.17537H23.056C26.7836 3.17537 29.959 6.21269 29.959 10.0784V23.194Z" fill="currentColor"/></svg>',
+        tiktok:
+          '<svg width="26" height="30" viewBox="0 0 26 30" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M18.5404 0C18.4674 4.10234 21.9573 7.57568 26 7.55256V12.4411C24.4789 12.3671 22.9668 12.0989 21.5371 11.5578L18.5404 9.92516V21.9963C18.5404 23.1017 17.3436 25.539 16.6356 26.4363C12.2914 31.9215 3.5528 30.9363 0.775446 24.4337C-2.12981 17.6303 3.56194 10.5495 10.6424 11.5578V16.4464C6.64077 15.3549 3.29242 19.7393 5.6952 23.3098C7.49499 25.983 11.7889 25.7286 13.2096 22.8195C13.3192 22.5929 13.7166 21.5662 13.7166 21.4089V0H18.545H18.5404Z" fill="currentColor"/></svg>',
+      };
+
+      var socialsHTML =
+        this.options.displaySocials &&
+        this.options.socialItems &&
+        this.options.socialItems.length > 0
+          ? '<div class="sm-socials" aria-label="Social links"><ul class="sm-socials-list" role="list">' +
+            this.options.socialItems
+              .map(function (s, i) {
+                var iconKey = s.icon || s.label.toLowerCase();
+                var icon = socialIcons[iconKey] || "";
+                return (
+                  '<li class="sm-socials-item"><a href="' +
+                  s.link +
+                  '" target="_blank" rel="noopener noreferrer" class="sm-socials-link" aria-label="' +
+                  (s.label || iconKey) +
+                  '">' +
+                  icon +
+                  "</a></li>"
+                );
+              })
+              .join("") +
+            "</ul></div>"
+          : "";
+
+      var numberingAttr = this.options.displayItemNumbering
+        ? "data-numbering"
+        : "";
+      var panelLogoLinkTarget = inIframe ? ' target="_top"' : "";
+      var panelLogoLink =
+        '<a href="/" class="sm-panel-logo-link"' + panelLogoLinkTarget + '><div class="sm-panel-logo" aria-label="Formidable Logo - Go to home"><svg width="407" height="101" viewBox="0 0 407 101" fill="none" xmlns="http://www.w3.org/2000/svg"><g clip-path="url(#clip0_1773_847)"><path d="M0 76.08V12.95H27.28V22.38H13.95V38.28H25.56V48.02H13.95V76.08H0Z" fill="currentColor"/><path d="M51.91 77.01C47.18 77.01 43.44 76.18 40.69 74.52C37.93 72.86 35.96 70.47 34.77 67.35C33.58 64.23 32.98 60.52 32.98 56.21V32.75C32.98 28.38 33.58 24.67 34.77 21.6C35.96 18.54 37.94 16.18 40.69 14.55C43.44 12.91 47.18 12.1 51.91 12.1C56.64 12.1 60.47 12.92 63.25 14.55C66.03 16.19 68.02 18.54 69.21 21.6C70.4 24.67 71 28.38 71 32.75V56.21C71 60.52 70.4 64.24 69.21 67.35C68.01 70.47 66.03 72.86 63.25 74.52C60.47 76.18 56.69 77.01 51.91 77.01ZM51.91 67.12C53.36 67.12 54.43 66.76 55.11 66.03C55.78 65.31 56.23 64.37 56.43 63.22C56.64 62.08 56.74 60.91 56.74 59.71V29.31C56.74 28.06 56.64 26.88 56.43 25.76C56.22 24.64 55.78 23.72 55.11 22.99C54.43 22.26 53.37 21.9 51.91 21.9C50.56 21.9 49.55 22.27 48.87 22.99C48.19 23.72 47.75 24.64 47.54 25.76C47.33 26.88 47.23 28.06 47.23 29.31V59.71C47.23 60.91 47.32 62.08 47.5 63.22C47.68 64.36 48.1 65.3 48.75 66.03C49.4 66.76 50.45 67.12 51.91 67.12Z" fill="currentColor"/><path d="M79.5 76.08V12.95H96.88C101.14 12.95 104.83 13.42 107.95 14.35C111.07 15.29 113.49 16.96 115.24 19.38C116.98 21.8 117.85 25.21 117.85 29.63C117.85 32.23 117.64 34.54 117.23 36.57C116.81 38.6 116.05 40.35 114.93 41.83C113.81 43.31 112.21 44.55 110.14 45.53L118.79 76.08H104.37L97.43 47.79H93.46V76.08H79.51H79.5ZM93.45 39.76H97.35C99.32 39.76 100.86 39.41 101.95 38.71C103.04 38.01 103.81 37 104.25 35.67C104.69 34.35 104.91 32.75 104.91 30.88C104.91 28.18 104.42 26.07 103.43 24.57C102.44 23.06 100.62 22.31 97.97 22.31H93.45V39.77V39.76Z" fill="currentColor"/><path d="M126.03 76.08L127.12 12.95H142.08L149.02 49.66L156.5 12.95H170.92L172.01 76.08H162.11L160.95 34.07L153.62 76.08H144.81L137.02 33.76L136.08 76.08H126.03Z" fill="currentColor"/><path d="M209.55 76.08V12.95H225.53C231.04 12.95 235.32 13.64 238.39 15.02C241.45 16.4 243.61 18.55 244.86 21.49C246.11 24.43 246.73 28.23 246.73 32.91V55.82C246.73 60.55 246.11 64.41 244.86 67.39C243.61 70.38 241.47 72.57 238.43 73.98C235.39 75.38 231.14 76.08 225.69 76.08H209.56H209.55ZM223.5 66.41H225.68C227.81 66.41 229.34 66.1 230.28 65.47C231.22 64.85 231.8 63.91 232.03 62.66C232.26 61.41 232.38 59.85 232.38 57.98V30.47C232.38 28.6 232.24 27.09 231.95 25.95C231.66 24.81 231.05 23.98 230.12 23.46C229.18 22.94 227.68 22.68 225.6 22.68H223.5V66.4V66.41Z" fill="currentColor"/><path d="M251.17 76.08L263.09 12.95H278.99L290.76 76.08H277.9L275.8 62.75H266.52L264.34 76.08H251.17ZM267.77 54.41H274.47L271.12 29.78L267.77 54.41Z" fill="currentColor"/><path d="M297.16 76.08V12.95H313.61C316.31 12.95 318.87 13.16 321.29 13.57C323.71 13.99 325.85 14.78 327.72 15.95C329.59 17.12 331.06 18.78 332.12 20.94C333.18 23.1 333.72 25.94 333.72 29.48C333.72 32.03 333.34 34.17 332.59 35.91C331.84 37.65 330.77 39.04 329.39 40.08C328.01 41.12 326.36 41.82 324.44 42.18C326.88 42.49 328.93 43.28 330.6 44.56C332.26 45.83 333.52 47.53 334.38 49.66C335.24 51.79 335.67 54.36 335.67 57.38C335.67 60.65 335.24 63.47 334.38 65.84C333.52 68.21 332.29 70.14 330.68 71.65C329.07 73.16 327.08 74.27 324.72 75C322.36 75.73 319.64 76.09 316.57 76.09H297.16V76.08ZM311.11 38.2H313.84C315.97 38.2 317.58 37.88 318.67 37.23C319.76 36.58 320.5 35.63 320.89 34.38C321.28 33.13 321.47 31.63 321.47 29.86C321.47 28.2 321.17 26.81 320.57 25.69C319.97 24.57 319.09 23.73 317.92 23.16C316.75 22.59 315.28 22.3 313.52 22.3H311.1V38.2H311.11ZM311.11 66.34H314.07C317.13 66.34 319.25 65.56 320.42 64C321.59 62.44 322.17 60.16 322.17 57.14C322.17 54.75 321.91 52.85 321.39 51.45C320.87 50.05 320.01 49.02 318.82 48.37C317.62 47.72 316.01 47.4 313.99 47.4H311.11V66.34Z" fill="currentColor"/><path d="M342.99 76.08V12.95H356.94V66.65H371.44V76.08H342.99Z" fill="currentColor"/><path d="M377.51 76.08V12.95H405.88V22.46H391.47V38.12H402.45V47.79H391.47V66.65H406.04V76.08H377.51Z" fill="currentColor"/><path d="M178.7 67.73L185.36 65.7L183.14 100.77L202.75 50.14L191.45 53.62L207.2 0L178.7 0.1V67.73Z" fill="#E62F80"/></g><defs><clipPath id="clip0_1773_847"><rect width="406.04" height="100.77" fill="white"/></clipPath></defs></svg></div></a>';
+      container.innerHTML =
+        '<div class="staggered-menu-wrapper' +
+        (this.options.isFixed ? " fixed-wrapper" : "") +
+        '" ' +
+        'data-position="' +
+        this.options.position +
+        '" ' +
+        (this.options.accentColor
+          ? 'style="--sm-accent: ' + this.options.accentColor + '"'
+          : 'style="--sm-accent: var(--color-button-background, var(--brand-1, #ec1682))"') +
+        ">" +
+        '<div class="sm-prelayers" aria-hidden="true">' +
+        prelayersHTML +
+        "</div>" +
+        '<header class="staggered-menu-header" aria-label="Main navigation header">' +
+        logoHTML +
+        '<div class="sm-menu-btn-outer"><div class="sm-toggle-wrap">' +
+        '<button class="sm-toggle" aria-label="Open menu" aria-expanded="false" aria-controls="staggered-menu-panel" type="button">' +
+        '<span class="sm-toggle-textWrap" aria-hidden="true">' +
+        '<span class="sm-toggle-textInner">' +
+        this.textLines
+          .map(function (l, i) {
+            return '<span class="sm-toggle-line">' + l + "</span>";
+          })
+          .join("") +
+        "</span></span>" +
+        '<span class="sm-icon" aria-hidden="true">' +
+        '<span class="sm-icon-line"></span>' +
+        '<span class="sm-icon-line sm-icon-line-v"></span>' +
+        "</span></button></div></div></header>" +
+        '<aside id="staggered-menu-panel" class="staggered-menu-panel" aria-hidden="true">' +
+        '<div class="sm-panel-inner">' +
+        '<ul class="sm-panel-list" role="list" ' +
+        numberingAttr +
+        ">" +
+        itemsHTML +
+        "</ul>" +
+        socialsHTML +
+        panelLogoLink +
+        "</div></aside></div>";
+
+      // Store element references
+      this.elements.wrapper = container.querySelector(
+        ".staggered-menu-wrapper",
+      );
+      this.elements.panel = container.querySelector(".staggered-menu-panel");
+      this.elements.preLayers = Array.from(
+        container.querySelectorAll(".sm-prelayer"),
+      );
+      this.elements.plusH = container.querySelector(
+        ".sm-icon-line:not(.sm-icon-line-v)",
+      );
+      this.elements.plusV = container.querySelector(".sm-icon-line-v");
+      this.elements.icon = container.querySelector(".sm-icon");
+      this.elements.textInner = container.querySelector(".sm-toggle-textInner");
+      this.elements.toggleBtn = container.querySelector(".sm-toggle");
+
+      // Update dynamic height after render
+      // Update dynamic height after render
+      if (window.setDynamicViewportHeight) {
+        window.setDynamicViewportHeight();
+      }
+    };
+
+    StaggeredMenu.prototype.isDarkMode = function () {
+      // Check for common dark mode indicators
+      // Check for common dark mode indicators
+      var body = document.body;
+      var html = document.documentElement;
+
+      // Check body classes
+      // Check body classes
+      if (
+        body &&
+        (body.classList.contains("dark-mode") ||
+          body.classList.contains("dark") ||
+          body.classList.contains("w-theme-dark"))
+      ) {
+        return true;
+      }
+
+      // Check html classes
+      // Check html classes
+      if (
+        html &&
+        (html.classList.contains("dark-mode") ||
+          html.classList.contains("dark") ||
+          html.classList.contains("w-theme-dark"))
+      ) {
+        return true;
+      }
+
+      // Check data-theme attributes
+      // Check data-theme attributes
+      if (
+        body &&
+        body.hasAttribute("data-theme") &&
+        body.getAttribute("data-theme") === "dark"
+      ) {
+        return true;
+      }
+      if (
+        html &&
+        html.hasAttribute("data-theme") &&
+        html.getAttribute("data-theme") === "dark"
+      ) {
+        return true;
+      }
+
+      return false;
+    };
+
+    StaggeredMenu.prototype.updateButtonColor = function () {
+      if (!this.elements.toggleBtn) return;
+      var isDark = this.isDarkMode();
+      var buttonColor = isDark
+        ? "var(--color-text, var(--light, #000))" // Black in dark mode
+        : "var(--dark, #fff)"; // White in light mode
+
+      // Get computed value if using CSS variables
+      if (buttonColor.indexOf("var(") !== -1) {
+        var temp = document.createElement("div");
+        temp.style.color = buttonColor;
+        document.body.appendChild(temp);
+        var computedColor = getComputedStyle(temp).color;
+        document.body.removeChild(temp);
+        buttonColor = computedColor || buttonColor;
+      }
+
+      if (buttonColor && !this.open) {
+        gsap.set(this.elements.toggleBtn, { color: buttonColor });
+      }
+    };
+
+    StaggeredMenu.prototype.setupAnimations = function () {
+      if (!gsap || !this.elements.panel) return;
+
+      // Menu is full viewport, so we slide from right (100vw) or left (-100vw)
+      var offscreen = this.options.position === "left" ? -100 : 100;
+
+      // Set initial positions for full viewport menu
+      if (this.elements.panel) {
+        gsap.set(this.elements.panel, { xPercent: offscreen });
+      }
+      this.elements.preLayers.forEach(function (layer) {
+        gsap.set(layer, { xPercent: offscreen });
+      });
+      gsap.set(this.elements.plusH, { transformOrigin: "50% 50%", rotate: 0 });
+      gsap.set(this.elements.plusV, { transformOrigin: "50% 50%", rotate: 90 });
+      gsap.set(this.elements.icon, { rotate: 0, transformOrigin: "50% 50%" });
+      gsap.set(this.elements.textInner, { yPercent: 0 });
+
+      // Update button color based on dark mode
+      this.updateButtonColor();
+    };
+
+    StaggeredMenu.prototype.buildOpenTimeline = function () {
+      if (!this.elements.panel) return null;
+
+      this.tweens.openTl?.kill();
+      if (this.tweens.closeTween) {
+        this.tweens.closeTween.kill();
+        this.tweens.closeTween = null;
+      }
+      this.tweens.itemEntranceTween?.kill();
+
+      var itemEls = Array.from(
+        this.elements.panel.querySelectorAll(".sm-panel-itemLabel"),
+      );
+      var numberEls = Array.from(
+        this.elements.panel.querySelectorAll(
+          ".sm-panel-list[data-numbering] .sm-panel-item",
+        ),
+      );
+      var socialLinks = Array.from(
+        this.elements.panel.querySelectorAll(".sm-socials-link"),
+      );
+      var panelLogo = this.elements.panel.querySelector(".sm-panel-logo");
+
+      var layerStates = this.elements.preLayers.map(function (el) {
+        return { el: el, start: Number(gsap.getProperty(el, "xPercent")) };
+      });
+      var panelStart = Number(
+        gsap.getProperty(this.elements.panel, "xPercent"),
+      );
+
+      if (itemEls.length) {
+        gsap.set(itemEls, { yPercent: 140, rotate: 10 });
+      }
+      if (numberEls.length) {
+        gsap.set(numberEls, { "--sm-num-opacity": 0 });
+      }
+      if (socialLinks.length) {
+        gsap.set(socialLinks, { y: 25, opacity: 0 });
+      }
+      if (panelLogo) gsap.set(panelLogo, { opacity: 0, y: 20 });
+
+      var tl = gsap.timeline({ paused: true });
+
+      layerStates.forEach(function (ls, i) {
+        tl.fromTo(
+          ls.el,
+          { xPercent: ls.start },
+          { xPercent: 0, duration: 0.8, ease: "power4.out" },
+          i * 0.12,
+        );
+      });
+
+      var lastTime = layerStates.length ? (layerStates.length - 1) * 0.12 : 0;
+      var panelInsertTime = lastTime + (layerStates.length ? 0.15 : 0);
+      var panelDuration = 1.0;
+
+      tl.fromTo(
+        this.elements.panel,
+        { xPercent: panelStart },
+        { xPercent: 0, duration: panelDuration, ease: "power4.out" },
+        panelInsertTime,
+      );
+
+      if (itemEls.length) {
+        var itemsStartRatio = 0.15;
+        var itemsStart = panelInsertTime + panelDuration * itemsStartRatio;
+
+        tl.to(
+          itemEls,
+          {
+            yPercent: 0,
+            rotate: 0,
+            duration: 1.5,
+            ease: "power4.out",
+            stagger: { each: 0.15, from: "start" },
+          },
+          itemsStart,
+        );
+
+        if (numberEls.length) {
+          tl.to(
+            numberEls,
+            {
+              duration: 0.9,
+              ease: "power2.out",
+              "--sm-num-opacity": 1,
+              stagger: { each: 0.12, from: "start" },
+            },
+            itemsStart + 0.15,
+          );
+        }
+      }
+
+      if (socialLinks.length) {
+        var socialsStart = panelInsertTime + panelDuration * 0.4;
+        tl.to(
+          socialLinks,
+          {
+            y: 0,
+            opacity: 1,
+            duration: 0.9,
+            ease: "power3.out",
+            stagger: { each: 0.12, from: "start" },
+            onComplete: function () {
+              gsap.set(socialLinks, { clearProps: "opacity" });
+            },
+          },
+          socialsStart,
+        );
+      }
+
+      // Animate logo in bottom right
+      if (panelLogo) {
+        var logoStart = panelInsertTime + panelDuration * 0.5;
+        tl.to(
+          panelLogo,
+          {
+            opacity: 1,
+            y: 0,
+            duration: 0.6,
+            ease: "power2.out",
+          },
+          logoStart,
+        );
+      }
+
+      this.tweens.openTl = tl;
+      return tl;
+    };
+
+    StaggeredMenu.prototype.playOpen = function () {
+      if (this.busy) return;
+      this.busy = true;
+
+      var tl = this.buildOpenTimeline();
+      if (tl) {
+        tl.eventCallback(
+          "onComplete",
+          function () {
+            this.busy = false;
+          }.bind(this),
+        );
+        tl.play(0);
+      } else {
+        this.busy = false;
+      }
+    };
+
+    StaggeredMenu.prototype.playClose = function () {
+      this.tweens.openTl?.kill();
+      this.tweens.openTl = null;
+      this.tweens.itemEntranceTween?.kill();
+
+      if (!this.elements.panel) return;
+
+      var all = [...this.elements.preLayers, this.elements.panel];
+      this.tweens.closeTween?.kill();
+
+      var offscreen = this.options.position === "left" ? -100 : 100;
+
+      var self = this;
+      this.tweens.closeTween = gsap.to(all, {
+        xPercent: offscreen,
+        duration: 0.32,
+        ease: "power3.in",
+        overwrite: "auto",
+        onComplete: function () {
+          var itemEls = Array.from(
+            self.elements.panel.querySelectorAll(".sm-panel-itemLabel"),
+          );
+          if (itemEls.length) {
+            gsap.set(itemEls, { yPercent: 140, rotate: 10 });
+          }
+          var numberEls = Array.from(
+            self.elements.panel.querySelectorAll(
+              ".sm-panel-list[data-numbering] .sm-panel-item",
+            ),
+          );
+          if (numberEls.length) {
+            gsap.set(numberEls, { "--sm-num-opacity": 0 });
+          }
+          var socialLinks = Array.from(
+            self.elements.panel.querySelectorAll(".sm-socials-link"),
+          );
+          var panelLogo = self.elements.panel.querySelector(".sm-panel-logo");
+          if (socialLinks.length) gsap.set(socialLinks, { y: 25, opacity: 0 });
+          if (panelLogo) gsap.set(panelLogo, { opacity: 0, y: 20 });
+          self.busy = false;
+        },
+      });
+    };
+
+    StaggeredMenu.prototype.animateIcon = function (opening) {
+      if (!this.elements.icon) return;
+      this.tweens.spinTween?.kill();
+
+      if (opening) {
+        this.tweens.spinTween = gsap.to(this.elements.icon, {
+          rotate: 225,
+          duration: 0.8,
+          ease: "power4.out",
+          overwrite: "auto",
+        });
+      } else {
+        this.tweens.spinTween = gsap.to(this.elements.icon, {
+          rotate: 0,
+          duration: 0.35,
+          ease: "power3.inOut",
+          overwrite: "auto",
+        });
+      }
+    };
+
+    StaggeredMenu.prototype.animateColor = function (opening) {
+      if (!this.elements.toggleBtn) return;
+      if (this.tweens.colorTween) this.tweens.colorTween.kill();
+      if (this.options.changeMenuColorOnOpen) {
+        var targetColor;
+        if (opening) {
+          // When opening, always use black (on white background)
+          targetColor = this.options.openMenuButtonColor;
+        } else {
+          // When closing, use color based on dark mode state
+          var isDark = this.isDarkMode();
+          targetColor = isDark
+            ? "var(--color-text, var(--light, #000))" // Black in dark mode
+            : "var(--dark, #fff)"; // White in light mode
+        }
+        // Get computed value if using CSS variables, otherwise use the value directly
+        if (targetColor && targetColor.indexOf("var(") !== -1) {
+          // For CSS variables, get the computed value
+          var temp = document.createElement("div");
+          temp.style.color = targetColor;
+          document.body.appendChild(temp);
+          var computedColor = getComputedStyle(temp).color;
+          document.body.removeChild(temp);
+          targetColor = computedColor || targetColor;
+        }
+        if (targetColor) {
+          this.tweens.colorTween = gsap.to(this.elements.toggleBtn, {
+            color: targetColor,
+            delay: 0.18,
+            duration: 0.3,
+            ease: "power2.out",
+          });
+        }
+      } else {
+        // Set color based on dark mode state
+        var isDark = this.isDarkMode();
+        var initialColor = isDark
+          ? "var(--color-text, var(--light, #000))" // Black in dark mode
+          : this.options.menuButtonColor; // White in light mode
+        if (initialColor && initialColor.indexOf("var(") !== -1) {
+          var temp = document.createElement("div");
+          temp.style.color = initialColor;
+          document.body.appendChild(temp);
+          var computedColor = getComputedStyle(temp).color;
+          document.body.removeChild(temp);
+          initialColor = computedColor || initialColor;
+        }
+        if (initialColor) {
+          gsap.set(this.elements.toggleBtn, {
+            color: initialColor,
+          });
+        }
+      }
+    };
+
+    StaggeredMenu.prototype.animateText = function (opening) {
+      if (!this.elements.textInner) return;
+      this.tweens.textCycleAnim?.kill();
+
+      var currentLabel = opening ? "Menu" : "Close";
+      var targetLabel = opening ? "Close" : "Menu";
+
+      var cycles = 3;
+      var seq = [currentLabel];
+      var last = currentLabel;
+
+      for (var i = 0; i < cycles; i++) {
+        last = last === "Menu" ? "Close" : "Menu";
+        seq.push(last);
+      }
+
+      if (last !== targetLabel) seq.push(targetLabel);
+      seq.push(targetLabel);
+
+      this.textLines = seq;
+
+      // Update DOM
+      this.elements.textInner.innerHTML = seq
+        .map(function (l) {
+          return '<span class="sm-toggle-line">' + l + "</span>";
+        })
+        .join("");
+
+      gsap.set(this.elements.textInner, { yPercent: 0 });
+
+      var lineCount = seq.length;
+      var finalShift = ((lineCount - 1) / lineCount) * 100;
+
+      this.tweens.textCycleAnim = gsap.to(this.elements.textInner, {
+        yPercent: -finalShift,
+        duration: 0.5 + lineCount * 0.07,
+        ease: "power4.out",
+      });
+    };
+
+    StaggeredMenu.prototype.lockBodyScroll = function () {
+      var scrollY = window.scrollY;
+      document.body.style.position = "fixed";
+      document.body.style.top = "-" + scrollY + "px";
+      document.body.style.width = "100%";
+      document.body.classList.add("menu-open");
+      document.documentElement.classList.add("menu-open");
+      this.scrollPosition = scrollY;
+    };
+
+    StaggeredMenu.prototype.unlockBodyScroll = function () {
+      document.body.classList.remove("menu-open");
+      document.documentElement.classList.remove("menu-open");
+      document.body.style.position = "";
+      document.body.style.top = "";
+      document.body.style.width = "";
+      if (this.scrollPosition !== undefined) {
+        window.scrollTo(0, this.scrollPosition);
+        this.scrollPosition = undefined;
+      }
+    };
+
+    StaggeredMenu.prototype.toggleMenu = function () {
+      var target = !this.open;
+      this.open = target;
+
+      if (target) {
+        this.lockBodyScroll();
+        if (this.options.onMenuOpen) this.options.onMenuOpen();
+        this.playOpen();
+        this.elements.panel.setAttribute("aria-hidden", "false");
+        this.elements.wrapper.setAttribute("data-open", "");
+      } else {
+        this.unlockBodyScroll();
+        if (this.options.onMenuClose) this.options.onMenuClose();
+        this.playClose();
+        this.elements.panel.setAttribute("aria-hidden", "true");
+        this.elements.wrapper.removeAttribute("data-open");
+      }
+
+      this.elements.toggleBtn.setAttribute("aria-expanded", target);
+      this.elements.toggleBtn.setAttribute(
+        "aria-label",
+        target ? "Close menu" : "Open menu",
+      );
+
+      this.animateIcon(target);
+      this.animateColor(target);
+      this.animateText(target);
+    };
+
+    StaggeredMenu.prototype.closeMenu = function () {
+      if (!this.open) return;
+      this.open = false;
+      this.unlockBodyScroll();
+      if (this.options.onMenuClose) this.options.onMenuClose();
+      this.playClose();
+      this.animateIcon(false);
+      this.animateColor(false);
+      this.animateText(false);
+      this.elements.panel.setAttribute("aria-hidden", "true");
+      this.elements.wrapper.removeAttribute("data-open");
+      this.elements.toggleBtn.setAttribute("aria-expanded", false);
+      this.elements.toggleBtn.setAttribute("aria-label", "Open menu");
+      // Update button color after closing (in case dark mode changed while menu was open)
+      this.updateButtonColor();
+    };
+
+    StaggeredMenu.prototype.attachEvents = function () {
+      var self = this;
+      if (this.elements.toggleBtn) {
+        this.elements.toggleBtn.addEventListener("click", function () {
+          self.toggleMenu();
+        });
+      }
+
+      if (this.options.closeOnClickAway) {
+        document.addEventListener("mousedown", function (event) {
+          if (
+            self.open &&
+            self.elements.panel &&
+            !self.elements.panel.contains(event.target) &&
+            self.elements.toggleBtn &&
+            !self.elements.toggleBtn.contains(event.target)
+          ) {
+            self.closeMenu();
+          }
+        });
+      }
+
+      // Watch for dark mode changes
+      if (typeof MutationObserver !== "undefined") {
+        var observer = new MutationObserver(function (mutations) {
+          mutations.forEach(function (mutation) {
+            if (
+              mutation.type === "attributes" &&
+              (mutation.attributeName === "class" ||
+                mutation.attributeName === "data-theme")
+            ) {
+              self.updateButtonColor();
+            }
+          });
+        });
+
+        // Observe body and html for class/data-theme changes
+        if (document.body) {
+          observer.observe(document.body, {
+            attributes: true,
+            attributeFilter: ["class", "data-theme"],
+          });
+        }
+        if (document.documentElement) {
+          observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class", "data-theme"],
+          });
+        }
+      }
+
+      // Also listen for storage events (common in dark mode implementations)
+      if (window.addEventListener) {
+        window.addEventListener("storage", function () {
+          self.updateButtonColor();
+        });
+      }
+    };
+
+    // Set dynamic viewport height for Safari and older browsers
+    var setDynamicViewportHeight = function () {
+      var vh = window.innerHeight * 0.01;
+      document.documentElement.style.setProperty("--vh", vh + "px");
+
+      // Apply to menu elements if they exist
+      var panel = document.querySelector(".staggered-menu-panel");
+      var prelayers = document.querySelector(".sm-prelayers");
+      var fixedWrapper = document.querySelector(
+        ".staggered-menu-wrapper.fixed-wrapper",
+      );
+
+      if (panel) {
+        panel.style.height = window.innerHeight + "px";
+      }
+      if (prelayers) {
+        prelayers.style.height = window.innerHeight + "px";
+      }
+      if (fixedWrapper) {
+        fixedWrapper.style.height = window.innerHeight + "px";
+      }
+    };
+
+    // Set initial height
+    setDynamicViewportHeight();
+
+    // Update on resize and orientation change
+    window.addEventListener("resize", setDynamicViewportHeight);
+    window.addEventListener("orientationchange", function () {
+      setTimeout(setDynamicViewportHeight, 100);
+    });
+
+    // Make function globally accessible for menu render
+    window.setDynamicViewportHeight = setDynamicViewportHeight;
+
+    // Initialize menu when DOM is ready
+    function initStaggeredMenu() {
+      var menu = new StaggeredMenu({
+        position: "right",
+        colors: [
+          "#0a0a0a", // Off-black for first layer
+          "var(--color-button-background, var(--brand-1, #ec1682))", // Pink layer
+          "var(--color-button-background, var(--brand-1, #ec1682))", // Pink layer (ensures pink is visible)
+          "var(--color-background, #fffbef)",
+        ], // Background layer colors - off-black first, then pink layers
+        items: [
+          {
+            label: "Home",
+            link: "/",
+            ariaLabel: "Navigate to home",
+          },
+          {
+            label: "Our Process",
+            link: "/how-we-do-what-we-do",
+            ariaLabel: "Navigate to our process",
+          },
+          {
+            label: "Our Work",
+            link: "/our-work",
+            ariaLabel: "Navigate to our work",
+          },
+          {
+            label: "About Us",
+            link: "/about",
+            ariaLabel: "Navigate to about us",
+          },
+          {
+            label: "News",
+            link: "/news",
+            ariaLabel: "Navigate to news",
+          },
+        ],
+        socialItems: [
+          {
+            label: "LinkedIn",
+            icon: "linkedin",
+            link: "https://www.linkedin.com/company/formidable/?originalSubdomain=uk",
+          },
+          {
+            label: "Instagram",
+            icon: "instagram",
+            link: "https://www.instagram.com/formidable.agency/",
+          },
+          {
+            label: "TikTok",
+            icon: "tiktok",
+            link: "https://www.tiktok.com/@formidablemedia",
+          },
+        ],
+        displaySocials: true,
+        displayItemNumbering: true,
+        accentColor: "var(--color-button-background, var(--brand-1, #ec1682))", // Uses Webflow brand color
+        menuButtonColor: "var(--dark, #fff)", // White before click
+        openMenuButtonColor: "var(--color-text, var(--light, #000))", // Black when open (on white background)
+        changeMenuColorOnOpen: true,
+        isFixed: true,
+        closeOnClickAway: true,
+        logoUrl: "", // Add your logo URL here, or leave empty to hide logo
+      });
+
+      // Make menu globally accessible if needed
+      window.staggeredMenu = menu;
+    }
+
+    // Wait for DOM and GSAP to be ready
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", function () {
+        setDynamicViewportHeight();
+        initStaggeredMenu();
+      });
+    } else {
+      setDynamicViewportHeight();
+      initStaggeredMenu();
+    }
+  })();
+</script>
